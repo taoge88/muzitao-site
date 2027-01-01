@@ -7,6 +7,10 @@ a{color:inherit;text-decoration:none}
 .hero .logo span{color:var(--gold2)}
 .hero .domain{margin-top:8px;color:#d7e8dd;font-size:15px}
 .hero .slogan{margin-top:14px;color:#eef5ef;font-size:16px}
+.clock{margin:20px auto 0;max-width:420px;background:rgba(255,248,236,.12);border:1px solid rgba(245,197,66,.45);border-radius:14px;padding:12px 18px 10px}
+.clock-time{color:var(--gold2);font-size:30px;font-weight:800;letter-spacing:2px;font-variant-numeric:tabular-nums;line-height:1.2}
+.clock-label{font-size:14px;font-weight:600;letter-spacing:1px;color:#eef5ef;margin-right:10px;vertical-align:4px}
+.clock-date{margin-top:4px;color:#d7e8dd;font-size:14px}
 .wrap{max-width:960px;margin:0 auto;padding:28px 18px 48px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 .card{display:block;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px;transition:border-color .15s,transform .15s}
