@@ -32,3 +32,10 @@ button:disabled{background:#9db3a6;cursor:not-allowed}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:24px 16px 36px}
 .read{color:var(--gold);font-size:13px;margin-left:10px;white-space:nowrap}
 .book a:hover b{color:var(--gold)}
+.music-player{position:fixed;right:14px;bottom:14px;z-index:999;width:280px;max-width:calc(100vw - 28px);background:var(--paper);border:1px solid var(--gold);border-radius:12px;box-shadow:0 6px 24px rgba(23,63,44,.25);padding:8px 10px 6px}
+.music-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:var(--green);margin-bottom:6px}
+.music-close{margin:0;padding:0 6px;background:none;color:var(--muted);font-size:18px;line-height:1;border-radius:6px}
+.music-close:hover{color:#b03a2e}
+.music-player iframe{width:100%;height:66px;border:0;display:block}
+.music-tip{font-size:11px;color:var(--muted);margin-top:4px}
+.music-tip a{color:var(--gold)}
