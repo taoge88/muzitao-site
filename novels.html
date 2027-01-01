@@ -5,12 +5,69 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>我的小说 · 木子Tao</title>
 <link rel="stylesheet" href="style.css">
+<style>
+.novel-login label{display:block;margin-top:12px;color:var(--muted);font-size:14px}
+.novel-login input[type=email],.novel-login input[type=password],.novel-login input[type=text]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff;margin-top:6px}
+.novel-msg{color:#a33;min-height:1.4em}
+.novel-captcha-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.novel-captcha-row canvas{border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.novel-captcha-row input{flex:1;min-width:140px}
+.novel-captcha-row button{margin-top:0}
+#novel-notes{width:100%;min-height:260px;padding:14px;border:1px solid var(--line);border-radius:10px;font-size:15px;line-height:1.8;background:#fff;font-family:inherit}
+.novel-links{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 4px}
+.novel-links a{border:1px solid var(--line);border-radius:999px;padding:6px 14px;background:#fff;color:var(--green);font-size:14px}
+.novel-links a:hover{border-color:var(--gold);color:var(--gold)}
+.novel-admin-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.novel-admin-bar button{margin-top:0}
+[hidden]{display:none!important}
+</style>
 </head>
 <body>
 <div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
 <main class="wrap">
   <h1 class="page">我的小说</h1>
   <p class="lead">笔名：木子韬。一本书一个平台，独家首发。</p>
+
+  <!-- 管理员登录口：登录后看签约进度等私人信息，未登录只看下面公开作品 -->
+  <div class="panel novel-login" id="novel-login-panel">
+    <h3>管理员登录</h3>
+    <p class="lead">掏哥自己进去看：用记账管理员邮箱登录，看签约进度和各平台后台。没登录只能看下面公开作品。</p>
+    <label>邮箱<input type="email" id="novel-email" autocomplete="email" placeholder="you@example.com"></label>
+    <label>密码<input type="password" id="novel-password" autocomplete="current-password" placeholder="至少 6 位"></label>
+    <div id="novel-captcha-box" hidden>
+      <label>验证码（输错 3 次后需要填写，防外挂刷流量）
+        <span class="novel-captcha-row">
+          <canvas id="novel-captcha-img" width="140" height="48" title="看不清点右边换一张"></canvas>
+          <input type="text" id="novel-captcha" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="输入图中 4 位">
+          <button type="button" id="novel-captcha-refresh">换一张</button>
+        </span>
+      </label>
+    </div>
+    <button id="novel-login">登录看进度</button>
+    <p class="novel-msg" id="novel-login-msg"></p>
+  </div>
+
+  <div class="panel" id="novel-private-panel" hidden>
+    <div class="novel-admin-bar">
+      <h3>私人进度（只有管理员能看）</h3>
+      <span><span id="novel-admin-user"></span> <button id="novel-logout">退出</button></span>
+    </div>
+    <p class="lead">各平台作者后台（点开自己登录看签约/审核状态）：</p>
+    <div class="novel-links">
+      <a href="https://fanqienovel.com/main/writer/" target="_blank" rel="noopener">番茄后台</a>
+      <a href="https://zuozhe.qimao.com/" target="_blank" rel="noopener">七猫后台</a>
+      <a href="https://zuozhe.zongheng.com/" target="_blank" rel="noopener">纵横后台</a>
+      <a href="https://author.tadu.com/" target="_blank" rel="noopener">塔读后台</a>
+      <a href="https://www.shuqi.com/" target="_blank" rel="noopener">书旗</a>
+      <a href="https://www.cmread.com/wenxuenew/" target="_blank" rel="noopener">咪咕文学</a>
+      <a href="https://www.zhihu.com/creator" target="_blank" rel="noopener">知乎创作</a>
+      <a href="https://www.17k.com/" target="_blank" rel="noopener">17K</a>
+    </div>
+    <p class="lead">签约进度记录（存在数据库里，只有管理员账号能读，改完点保存）：</p>
+    <textarea id="novel-notes" placeholder="例如：&#10;《夜班保安，怪谈别敲门》番茄：签约评估中，剩2次机会，整改替换中…&#10;《丧尸纪元》七猫：初审评估中…"></textarea>
+    <button id="novel-notes-save">保存进度</button>
+    <p class="lead" id="novel-notes-msg"></p>
+  </div>
   <div class="panel">
     <h3>已签约 · 在番茄App搜索书名阅读</h3>
     <div class="book"><a href="https://so.toutiao.com/search?dvpf=pc&source=input&keyword=%E5%B0%81%E4%BB%93%E9%82%A3%E6%97%A5%EF%BC%8C%E7%B2%AE%E4%BB%93%E5%B0%91%E4%BA%86%E4%B8%89%E7%99%BE%E4%B8%80%E5%8D%81%E4%B8%83%E7%9F%B3%E7%B1%B3%20%E7%95%AA%E8%8C%84%E5%B0%8F%E8%AF%B4" target="_blank" rel="noopener"><b>《封仓那日，粮仓少了三百一十七石米》</b></a><span>番茄小说 · 短故事 · 已签约（在番茄App搜索书名阅读）</span><a class="read" href="https://so.toutiao.com/search?dvpf=pc&source=input&keyword=%E5%B0%81%E4%BB%93%E9%82%A3%E6%97%A5%EF%BC%8C%E7%B2%AE%E4%BB%93%E5%B0%91%E4%BA%86%E4%B8%89%E7%99%BE%E4%B8%80%E5%8D%81%E4%B8%83%E7%9F%B3%E7%B1%B3%20%E7%95%AA%E8%8C%84%E5%B0%8F%E8%AF%B4" target="_blank" rel="noopener">去搜索 →</a></div>
@@ -32,5 +89,7 @@
   </div>
 </main>
 <footer>© 木子Tao · muzitao.cn</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="novels.js?v=20270101-adminlogin"></script>
 </body>
 </html>
