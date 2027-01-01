@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>激活码自助领取 · 木子Tao</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="activation.css?v=20270101-adminfix">
+<link rel="stylesheet" href="activation.css?v=20270101-adminnamefix">
 </head>
 <body>
 <div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
@@ -25,8 +25,8 @@
   <!-- 登录 / 注册 / 申请 -->
   <section id="view-auth" class="panel act-auth">
     <h3 id="auth-title">登录领取</h3>
-    <p class="lead" id="auth-hint">用邮箱登录。第一次用先注册（名字必填，管理员靠名字认人），注册后等管理员审核通过就能领取。</p>
-    <label>名字（注册必填）<input type="text" id="auth-name" autocomplete="name" maxlength="30" placeholder="例如：坏坏"></label>
+    <p class="lead" id="auth-hint">用邮箱和密码登录。第一次用点「注册账号」。</p>
+    <label id="auth-name-label" hidden style="display:none">名字（必填，管理员靠名字认人）<input type="text" id="auth-name" autocomplete="name" maxlength="30" placeholder="例如：坏坏"></label>
     <label>邮箱<input type="email" id="auth-email" autocomplete="email" placeholder="you@example.com"></label>
     <label>密码<input type="password" id="auth-password" autocomplete="current-password" placeholder="至少 6 位"></label>
     <div class="row">
@@ -178,6 +178,6 @@
 
 <footer>© 木子Tao · muzitao.cn</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="activation.js?v=20270101-adminfix"></script>
+<script src="activation.js?v=20270101-adminnamefix"></script>
 </body>
 </html>

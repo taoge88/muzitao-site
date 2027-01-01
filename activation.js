@@ -186,6 +186,25 @@ function fillLineSelects() {
 }
 
 // ---------- 登录 / 注册 ----------
+// 登录只邮箱+密码；点「注册账号」才显示名字（必填）
+let authMode = 'login';
+function setAuthMode(mode) {
+  authMode = mode;
+  const reg = mode === 'register';
+  $('auth-name-label').hidden = !reg;
+  $('auth-name-label').style.display = reg ? '' : 'none';
+  $('auth-title').textContent = reg ? '注册领取' : '登录领取';
+  $('auth-hint').textContent = reg
+    ? '填名字、邮箱和密码注册，管理员审核通过后就能领取。'
+    : '用邮箱和密码登录。第一次用点「注册账号」。';
+  $('auth-login').textContent = reg ? '返回登录' : '登录';
+  $('auth-login').classList.toggle('ghost', reg);
+  $('auth-register').textContent = reg ? '注册并提交审核' : '注册账号';
+  $('auth-register').classList.toggle('ghost', !reg);
+  $('auth-password').autocomplete = reg ? 'new-password' : 'current-password';
+  $('auth-msg').textContent = '';
+  if (reg) $('auth-name').focus();
+}
 async function authAction(register) {
   const name = $('auth-name').value.trim();
   const email = $('auth-email').value.trim(), password = $('auth-password').value;
@@ -197,16 +216,25 @@ async function authAction(register) {
     ? await sb.auth.signUp({ email, password, options: { data: { name } } })
     : await sb.auth.signInWithPassword({ email, password });
   if (error) {
-    msg.textContent = /already registered/i.test(error.message)
-      ? '这个邮箱已经注册过了，直接点「登录」。' : '失败：' + error.message;
+    if (/already registered/i.test(error.message)) {
+      setAuthMode('login');
+      msg.textContent = '这个邮箱已经注册过了，直接登录就行。';
+    } else msg.textContent = '失败：' + error.message;
     return;
   }
-  if (register && !data.session) { msg.textContent = '注册成功，请用刚注册的邮箱密码登录。'; return; }
-  state.user = data.user; await refresh();
+  if (register && !data.session) {
+    setAuthMode('login');
+    msg.textContent = '注册成功，请用刚注册的邮箱密码登录。';
+    return;
+  }
+  state.user = data.user; state.enteredApp = false; state.view = 'claim';
+  await refresh();
 }
-$('auth-login').onclick = () => authAction(false);
-$('auth-register').onclick = () => authAction(true);
-$('auth-password').addEventListener('keydown', e => { if (e.key === 'Enter') authAction(false); });
+$('auth-login').onclick = () => authMode === 'register' ? setAuthMode('login') : authAction(false);
+$('auth-register').onclick = () => authMode === 'login' ? setAuthMode('register') : authAction(true);
+$('auth-password').addEventListener('keydown', e => {
+  if (e.key === 'Enter') authAction(authMode === 'register');
+});
 async function logout() {
   // 先立刻清状态和界面（不等网络），退出后只剩登录/注册
   refreshSeq++;
@@ -215,7 +243,8 @@ async function logout() {
   banner('');
   clearUserUI();
   $('auth-password').value = '';
-  $('auth-msg').textContent = '';
+  $('auth-name').value = '';
+  setAuthMode('login');
   $('import-modal').hidden = true;
   $('import-modal').style.display = 'none';
   show('auth');
