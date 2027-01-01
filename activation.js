@@ -15,6 +15,15 @@ const displayUser = (name, email) => String(name || '').trim()
 
 const state = { user: null, isAdmin: false, approved: false, profileName: '', lines: [], settings: null,
   view: 'claim', boardPeriod: 'all', myPage: 0, myTotal: 0, adminLoaded: {} };
+// 刷新序号：退出/切换账号后，旧 refresh 的异步结果一律作废，不能把导航又显示回来
+let refreshSeq = 0;
+function clearUserUI() {
+  $('act-user').textContent = '';
+  $('act-nav-admin').hidden = true;
+  $('act-nav-admin').style.display = 'none';
+  $('act-notice').hidden = true;
+  $('act-notice').style.display = 'none';
+}
 const PAGE_SIZE = 10;
 
 function banner(msg) { const b = $('act-banner'); b.hidden = !msg; b.textContent = msg || ''; }
@@ -33,15 +42,20 @@ async function init() {
 }
 
 async function refresh() {
+  const seq = ++refreshSeq;
+  const uid = state.user?.id || null;
+  const stale = () => seq !== refreshSeq || (state.user?.id || null) !== uid;
   banner('');
-  if (!state.user) { show('auth'); $('act-nav').hidden = true; return; }
+  if (!state.user) { clearUserUI(); show('auth'); return; }
   // 管理员判断 + 申请资料
   const adminRes = await sb.rpc('is_admin');
-  if (adminRes.error) { setupBanner(); show('auth'); return; }
+  if (stale()) return;
+  if (adminRes.error) { setupBanner(); clearUserUI(); show('auth'); return; }
   state.isAdmin = adminRes.data === true;
   let { data: profile, error } = await sb.from('act_profiles')
     .select('*').eq('user_id', state.user.id).maybeSingle();
-  if (error) { setupBanner(); show('auth'); return; }
+  if (stale()) return;
+  if (error) { setupBanner(); clearUserUI(); show('auth'); return; }
   // 注册时填的名字存在 auth user_metadata（本机 localStorage 兜底），首次登录写入申请资料
   const metaName = String(state.user.user_metadata?.name
     || localStorage.getItem('act_pending_name') || '').trim();
@@ -52,28 +66,34 @@ async function refresh() {
       ins = await sb.from('act_profiles')
         .insert({ user_id: state.user.id, email: state.user.email }).select().single();
     profile = ins.data || null;
+    if (stale()) return;
   }
   // name 列已建、资料里还没名字、但注册时填过：补写进去
   if (profile && 'name' in profile && !profile.name && metaName) {
     const { error: nameErr } = await sb.rpc('act_set_name', { p_name: metaName });
+    if (stale()) return;
     if (!nameErr) profile.name = metaName;
   }
   state.profileName = String(profile?.name || '').trim();
   state.approved = state.isAdmin || profile?.approved === true;
   const linesRes = await sb.from('act_lines').select('*').order('sort');
+  if (stale()) return;
   const setRes = await sb.from('act_settings').select('*').eq('id', 1).maybeSingle();
-  if (linesRes.error || setRes.error) { setupBanner(); show('auth'); return; }
+  if (stale()) return;
+  if (linesRes.error || setRes.error) { setupBanner(); clearUserUI(); show('auth'); return; }
   state.lines = linesRes.data || [];
   state.settings = setRes.data || { per_user_daily: 5, daily_total: 0, notice: '' };
   const notice = $('act-notice');
   notice.hidden = !state.settings.notice;
+  notice.style.display = state.settings.notice ? '' : 'none';
   notice.textContent = state.settings.notice || '';
   fillLineSelects();
   // 老用户没填名字：先补名字再进（name 列未建时 profile 里没有 name 键，不拦截）
   const needName = !state.isAdmin && profile && 'name' in profile && !state.profileName;
   if (needName || !state.approved) {
-    $('act-nav').hidden = true;
+    clearUserUI();
     $('waiting-name-box').hidden = !needName;
+    $('waiting-name-box').style.display = needName ? '' : 'none';
     $('waiting-title').textContent = needName ? '先填名字' : '等待审核';
     $('waiting-hint').textContent = needName
       ? '填上名字管理员才知道你是谁，领取记录和排行榜也会显示名字。'
@@ -81,8 +101,8 @@ async function refresh() {
     show('waiting');
     return;
   }
-  $('act-nav').hidden = false;
   $('act-nav-admin').hidden = !state.isAdmin;
+  $('act-nav-admin').style.display = state.isAdmin ? '' : 'none';
   $('act-user').textContent = displayUser(state.profileName, state.user.email)
     + (state.isAdmin ? '（管理员）' : '');
   show(state.view);
@@ -90,12 +110,16 @@ async function refresh() {
 }
 
 function show(view) {
-  for (const v of ['auth', 'waiting', 'claim', 'board', 'admin'])
+  // hidden 之外再写内联 display：旧缓存 CSS 的 display:flex 也盖不住
+  for (const v of ['auth', 'waiting', 'claim', 'board', 'admin']) {
     $('view-' + v).hidden = v !== view;
+    $('view-' + v).style.display = v === view ? '' : 'none';
+  }
   // 未登录只看登录/注册，未审核只看等待审核：顶部导航和公告都不露
   const inApp = ['claim', 'board', 'admin'].includes(view);
   $('act-nav').hidden = !inApp;
-  if (!inApp) $('act-notice').hidden = true;
+  $('act-nav').style.display = inApp ? '' : 'none';
+  if (!inApp) { $('act-notice').hidden = true; $('act-notice').style.display = 'none'; }
   document.querySelectorAll('#act-nav button[data-view]').forEach(b =>
     b.classList.toggle('on', b.dataset.view === view));
   if (['claim', 'board', 'admin'].includes(view)) state.view = view;
@@ -134,7 +158,30 @@ async function authAction(register) {
 $('auth-login').onclick = () => authAction(false);
 $('auth-register').onclick = () => authAction(true);
 $('auth-password').addEventListener('keydown', e => { if (e.key === 'Enter') authAction(false); });
-async function logout() { await sb.auth.signOut(); state.user = null; state.view = 'claim'; refresh(); }
+async function logout() {
+  // 先立刻清状态和界面（不等网络），退出后只剩登录/注册
+  refreshSeq++;
+  Object.assign(state, { user: null, isAdmin: false, approved: false, profileName: '',
+    lines: [], settings: null, view: 'claim', myPage: 0, myTotal: 0, adminLoaded: {} });
+  banner('');
+  clearUserUI();
+  $('auth-password').value = '';
+  $('auth-msg').textContent = '';
+  $('import-modal').hidden = true;
+  $('import-modal').style.display = 'none';
+  show('auth');
+  // 再真正 signOut；网络卡住时超时兜底改本地退出，绝不让按钮「没反应」
+  try {
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('signOut timeout')), 3000));
+    const { error } = await Promise.race([sb.auth.signOut(), timeout]);
+    if (error) await sb.auth.signOut({ scope: 'local' });
+  } catch {
+    try { await sb.auth.signOut({ scope: 'local' }); } catch { /* 本地会话已清 */ }
+  }
+  // signOut 触发的 onAuthStateChange 可能已 refresh 过；再清一次确保干净
+  if (!state.user) { clearUserUI(); show('auth'); }
+}
 $('act-logout').onclick = logout;
 $('waiting-logout').onclick = logout;
 $('waiting-refresh').onclick = refresh;
