@@ -3,25 +3,175 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>激活码 · 木子Tao</title>
+<title>激活码自助领取 · 木子Tao</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="activation.css?v=20270101">
 </head>
 <body>
 <div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
-<main class="wrap">
-  <h1 class="page">激活码</h1>
-  <p class="lead">输入激活码验证。验证在后台做，码库不放在网页里。</p>
-  <div class="panel">
-    <input type="text" placeholder="请输入激活码" disabled>
-    <br>
-    <button disabled>验证（建设中）</button>
-  </div>
-  <div class="panel">
-    <h3>怎么防破解</h3>
-    <p>激活码存在 Neon 云数据库里，验证时由后台接口查库、核对状态、用完即标记。网页前端只负责输入和显示结果，代码里没有任何激活码，别人打开网页源码也看不到码库。</p>
-    <p>当前状态：页面占位，待接后台验证接口后开放。</p>
-  </div>
+<main class="wrap act-wrap">
+  <h1 class="page">激活码自助领取</h1>
+  <div id="act-notice" class="act-notice" hidden></div>
+  <div id="act-banner" class="act-banner" hidden></div>
+
+  <nav class="act-nav" id="act-nav" hidden>
+    <button data-view="claim" class="on">领取台</button>
+    <button data-view="board">排行榜</button>
+    <button data-view="admin" id="act-nav-admin" hidden>管理后台</button>
+    <span class="act-user" id="act-user"></span>
+    <button id="act-logout" class="ghost">退出</button>
+  </nav>
+
+  <!-- 登录 / 注册 / 申请 -->
+  <section id="view-auth" class="panel act-auth">
+    <h3 id="auth-title">登录领取</h3>
+    <p class="lead" id="auth-hint">用邮箱登录。第一次用先注册，注册后等管理员审核通过就能领取。</p>
+    <label>邮箱<input type="email" id="auth-email" autocomplete="email" placeholder="you@example.com"></label>
+    <label>密码<input type="password" id="auth-password" autocomplete="current-password" placeholder="至少 6 位"></label>
+    <div class="row">
+      <button id="auth-login">登录</button>
+      <button id="auth-register" class="ghost">注册账号</button>
+    </div>
+    <p class="act-msg" id="auth-msg"></p>
+  </section>
+
+  <section id="view-waiting" class="panel" hidden>
+    <h3>等待审核</h3>
+    <p class="lead">你的申请已提交，管理员审核通过后就能领取激活码。审核后刷新本页即可。</p>
+    <button id="waiting-refresh">刷新状态</button>
+    <button id="waiting-logout" class="ghost">退出登录</button>
+  </section>
+
+  <!-- 领取台 -->
+  <section id="view-claim" hidden>
+    <div class="act-lines" id="act-lines"></div>
+    <div class="panel">
+      <h3>我的领取记录</h3>
+      <div class="act-table-wrap"><table class="act-table">
+        <thead><tr><th>时间</th><th>线路</th><th>激活码</th><th></th></tr></thead>
+        <tbody id="my-claims"></tbody>
+      </table></div>
+      <div class="row pager">
+        <button id="my-prev" class="ghost">上一页</button>
+        <span id="my-page-info"></span>
+        <button id="my-next" class="ghost">下一页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 排行榜 -->
+  <section id="view-board" hidden>
+    <div class="act-stats" id="board-stats"></div>
+    <div class="panel">
+      <div class="row tabs">
+        <button data-period="all" class="on">总榜</button>
+        <button data-period="today">今日榜</button>
+        <select id="board-line"><option value="">全部线路</option></select>
+      </div>
+      <div class="act-table-wrap"><table class="act-table">
+        <thead><tr><th>名次</th><th>用户</th><th>领取数</th></tr></thead>
+        <tbody id="board-rows"></tbody>
+      </table></div>
+    </div>
+    <div class="panel">
+      <h3>最近领取记录</h3>
+      <div class="act-table-wrap"><table class="act-table">
+        <thead><tr><th>时间</th><th>线路</th><th>用户</th></tr></thead>
+        <tbody id="board-recent"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 管理后台 -->
+  <section id="view-admin" hidden>
+    <div class="row tabs" id="admin-tabs">
+      <button data-tab="review" class="on">申请审核</button>
+      <button data-tab="overview">数据概览</button>
+      <button data-tab="codes">码库</button>
+      <button data-tab="imports">导入记录</button>
+      <button data-tab="claims">领取记录</button>
+      <button data-tab="settings">设置</button>
+    </div>
+
+    <div class="panel admin-pane" data-pane="review">
+      <h3>申请审核</h3>
+      <p class="lead">通过后用户才能领取。每用户三条线路的每日限领在这里设置（0 = 不限）。</p>
+      <div id="admin-users"></div>
+    </div>
+
+    <div class="panel admin-pane" data-pane="overview" hidden>
+      <h3>数据概览</h3>
+      <div class="act-stats" id="admin-stats"></div>
+      <h4>近 14 天领取趋势</h4><div id="admin-trend" class="act-bars"></div>
+      <h4>线路占比</h4><div id="admin-share" class="act-bars"></div>
+      <h4>各线路库存</h4><div id="admin-stock" class="act-bars"></div>
+    </div>
+
+    <div class="panel admin-pane" data-pane="codes" hidden>
+      <h3>码库</h3>
+      <div class="row">
+        <select id="code-line"><option value="">全部线路</option></select>
+        <select id="code-status">
+          <option value="">全部状态</option><option value="available">未领取</option><option value="claimed">已领取</option>
+        </select>
+        <input type="text" id="code-search" placeholder="搜索激活码">
+        <button id="code-query">查询</button>
+        <button id="code-import-open">导入激活码</button>
+        <button id="code-clear" class="danger">清空未领取</button>
+      </div>
+      <p class="act-msg" id="code-msg"></p>
+      <div class="act-table-wrap"><table class="act-table">
+        <thead><tr><th>激活码</th><th>线路</th><th>状态</th><th>导入时间</th></tr></thead>
+        <tbody id="code-rows"></tbody>
+      </table></div>
+    </div>
+
+    <div class="panel admin-pane" data-pane="imports" hidden>
+      <h3>导入记录</h3>
+      <div class="act-table-wrap"><table class="act-table">
+        <thead><tr><th>时间</th><th>线路</th><th>数量</th></tr></thead>
+        <tbody id="import-rows"></tbody>
+      </table></div>
+    </div>
+
+    <div class="panel admin-pane" data-pane="claims" hidden>
+      <h3>领取记录（全部用户）</h3>
+      <div class="act-table-wrap"><table class="act-table">
+        <thead><tr><th>时间</th><th>用户</th><th>线路</th><th>激活码</th></tr></thead>
+        <tbody id="admin-claim-rows"></tbody>
+      </table></div>
+    </div>
+
+    <div class="panel admin-pane" data-pane="settings" hidden>
+      <h3>设置</h3>
+      <label>每人每线路每日限领（0 = 不限）<input type="number" id="set-per-user" min="0"></label>
+      <label>每日总限额（全部用户合计，0 = 不限）<input type="number" id="set-daily-total" min="0"></label>
+      <label>公告<input type="text" id="set-notice" placeholder="显示在领取台顶部"></label>
+      <h4>线路名称与开关</h4>
+      <div id="set-lines"></div>
+      <button id="set-save">保存设置</button>
+      <p class="act-msg" id="set-msg"></p>
+    </div>
+  </section>
 </main>
+
+<!-- 导入弹窗 -->
+<div id="import-modal" class="act-modal" hidden>
+  <div class="act-modal-box">
+    <h3>导入激活码</h3>
+    <label>线路<select id="import-line"></select></label>
+    <label>激活码（每行一个，重复的自动跳过）
+      <textarea id="import-text" rows="10" placeholder="每行粘贴一个激活码"></textarea></label>
+    <div class="row">
+      <button id="import-submit">导入</button>
+      <button id="import-cancel" class="ghost">取消</button>
+    </div>
+    <p class="act-msg" id="import-msg"></p>
+  </div>
+</div>
+
 <footer>© 木子Tao · muzitao.cn</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="activation.js?v=20270101"></script>
 </body>
 </html>

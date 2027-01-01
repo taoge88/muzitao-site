@@ -1,0 +1,373 @@
+// 激活码自助领取：数据存 Supabase（与记账同一项目），码只在数据库里。
+// publishable key 是公开键，数据靠 RLS + 后台函数保护；普通用户读不到码库。
+const ACT_CONFIG = {
+  SUPABASE_URL: 'https://yjjxcsdvessfrbyvmvjo.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_aSX0AqO6UEWYaFo-5k-JMQ_glfQu4u-'
+};
+const sb = window.supabase.createClient(ACT_CONFIG.SUPABASE_URL, ACT_CONFIG.SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtTime = t => new Date(t).toLocaleString('zh-CN', { hour12: false });
+const maskEmail = e => { const p = String(e || '').split('@')[0]; return p.length > 3 ? p.slice(0, 2) + '***@' + String(e).split('@')[1] : e; };
+
+const state = { user: null, isAdmin: false, approved: false, lines: [], settings: null,
+  view: 'claim', boardPeriod: 'all', myPage: 0, myTotal: 0, adminLoaded: {} };
+const PAGE_SIZE = 10;
+
+function banner(msg) { const b = $('act-banner'); b.hidden = !msg; b.textContent = msg || ''; }
+function setupBanner() {
+  banner('后台数据库还没开通：请管理员在 Supabase 后台 SQL Editor 执行 supabase-activation.sql 后刷新本页。');
+}
+
+async function init() {
+  const { data } = await sb.auth.getSession();
+  state.user = data.session?.user || null;
+  sb.auth.onAuthStateChange((_e, session) => {
+    const uid = session?.user?.id || null;
+    if (uid !== (state.user?.id || null)) { state.user = session?.user || null; refresh(); }
+  });
+  await refresh();
+}
+
+async function refresh() {
+  banner('');
+  if (!state.user) { show('auth'); $('act-nav').hidden = true; return; }
+  // 管理员判断 + 申请资料
+  const adminRes = await sb.rpc('is_admin');
+  if (adminRes.error) { setupBanner(); show('auth'); return; }
+  state.isAdmin = adminRes.data === true;
+  let { data: profile, error } = await sb.from('act_profiles')
+    .select('*').eq('user_id', state.user.id).maybeSingle();
+  if (error) { setupBanner(); show('auth'); return; }
+  if (!profile && !state.isAdmin) {
+    const ins = await sb.from('act_profiles')
+      .insert({ user_id: state.user.id, email: state.user.email }).select().single();
+    profile = ins.data || null;
+  }
+  state.approved = state.isAdmin || profile?.approved === true;
+  const linesRes = await sb.from('act_lines').select('*').order('sort');
+  const setRes = await sb.from('act_settings').select('*').eq('id', 1).maybeSingle();
+  if (linesRes.error || setRes.error) { setupBanner(); show('auth'); return; }
+  state.lines = linesRes.data || [];
+  state.settings = setRes.data || { per_user_daily: 5, daily_total: 0, notice: '' };
+  const notice = $('act-notice');
+  notice.hidden = !state.settings.notice;
+  notice.textContent = state.settings.notice || '';
+  fillLineSelects();
+  if (!state.approved) { $('act-nav').hidden = true; show('waiting'); return; }
+  $('act-nav').hidden = false;
+  $('act-nav-admin').hidden = !state.isAdmin;
+  $('act-user').textContent = maskEmail(state.user.email) + (state.isAdmin ? '（管理员）' : '');
+  show(state.view);
+  loadView(state.view);
+}
+
+function show(view) {
+  for (const v of ['auth', 'waiting', 'claim', 'board', 'admin'])
+    $('view-' + v).hidden = v !== view;
+  document.querySelectorAll('#act-nav button[data-view]').forEach(b =>
+    b.classList.toggle('on', b.dataset.view === view));
+  if (['claim', 'board', 'admin'].includes(view)) state.view = view;
+}
+function loadView(view) {
+  if (view === 'claim') { loadLines(); loadMyClaims(); }
+  if (view === 'board') loadBoard();
+  if (view === 'admin') loadAdminTab(document.querySelector('#admin-tabs button.on').dataset.tab);
+}
+function fillLineSelects() {
+  const opts = state.lines.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
+  $('board-line').innerHTML = '<option value="">全部线路</option>' + opts;
+  $('code-line').innerHTML = '<option value="">全部线路</option>' + opts;
+  $('import-line').innerHTML = opts;
+}
+
+// ---------- 登录 / 注册 ----------
+async function authAction(register) {
+  const email = $('auth-email').value.trim(), password = $('auth-password').value;
+  const msg = $('auth-msg'); msg.textContent = '';
+  if (!email || password.length < 6) { msg.textContent = '请填邮箱，密码至少 6 位。'; return; }
+  const { data, error } = register
+    ? await sb.auth.signUp({ email, password })
+    : await sb.auth.signInWithPassword({ email, password });
+  if (error) { msg.textContent = '失败：' + error.message; return; }
+  if (register && !data.session) { msg.textContent = '注册成功，请用刚注册的邮箱密码登录。'; return; }
+  state.user = data.user; await refresh();
+}
+$('auth-login').onclick = () => authAction(false);
+$('auth-register').onclick = () => authAction(true);
+$('auth-password').addEventListener('keydown', e => { if (e.key === 'Enter') authAction(false); });
+async function logout() { await sb.auth.signOut(); state.user = null; state.view = 'claim'; refresh(); }
+$('act-logout').onclick = logout;
+$('waiting-logout').onclick = logout;
+$('waiting-refresh').onclick = refresh;
+document.querySelectorAll('#act-nav button[data-view]').forEach(b =>
+  b.onclick = () => { show(b.dataset.view); loadView(b.dataset.view); });
+
+// ---------- 领取台 ----------
+async function loadLines() {
+  const { data, error } = await sb.rpc('act_line_stats');
+  if (error) { banner('读取线路失败：' + error.message); return; }
+  $('act-lines').innerHTML = (data || []).map(l => `
+    <div class="act-line-card">
+      <h3>${esc(l.name)}${l.enabled ? '' : '（已关闭）'}</h3>
+      <div class="num">${l.available}</div><p>当前库存</p>
+      <p>今日已领 ${l.claimed_today} · 你今天已领 ${l.my_today} / 每日限领 ${l.my_limit > 0 ? l.my_limit : '不限'}</p>
+      <button data-claim="${esc(l.line_id)}" ${(!l.enabled || l.available <= 0) ? 'disabled' : ''}>领取一个</button>
+    </div>`).join('');
+  document.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => claim(b));
+}
+async function claim(btn) {
+  btn.disabled = true; btn.textContent = '领取中…';
+  const { data, error } = await sb.rpc('act_claim', { p_line: btn.dataset.claim });
+  if (error) { alert(error.message); }
+  else {
+    alert('领取成功！\n\n' + data + '\n\n已记到下方「我的领取记录」，可点复制。');
+    state.myPage = 0;
+  }
+  loadLines(); loadMyClaims();
+}
+async function loadMyClaims() {
+  const from = state.myPage * PAGE_SIZE;
+  const { data, count, error } = await sb.from('act_claims')
+    .select('*', { count: 'exact' }).eq('user_id', state.user.id)
+    .order('claimed_at', { ascending: false }).range(from, from + PAGE_SIZE - 1);
+  if (error) { banner('读取领取记录失败：' + error.message); return; }
+  state.myTotal = count || 0;
+  const lineName = id => state.lines.find(l => l.id === id)?.name || id;
+  $('my-claims').innerHTML = (data || []).map(r => `<tr>
+    <td>${fmtTime(r.claimed_at)}</td><td>${esc(lineName(r.line_id))}</td>
+    <td class="code">${esc(r.code)}</td>
+    <td><button class="copy-btn ghost" data-copy="${esc(r.code)}">复制</button></td></tr>`).join('')
+    || '<tr><td colspan="4">还没有领取记录</td></tr>';
+  bindCopy();
+  const pages = Math.max(1, Math.ceil(state.myTotal / PAGE_SIZE));
+  $('my-page-info').textContent = `第 ${state.myPage + 1} / ${pages} 页，共 ${state.myTotal} 条`;
+  $('my-prev').disabled = state.myPage <= 0;
+  $('my-next').disabled = state.myPage >= pages - 1;
+}
+$('my-prev').onclick = () => { if (state.myPage > 0) { state.myPage--; loadMyClaims(); } };
+$('my-next').onclick = () => { state.myPage++; loadMyClaims(); };
+function bindCopy() {
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '已复制'; }
+    catch { prompt('复制这个激活码：', b.dataset.copy); }
+    setTimeout(() => b.textContent = '复制', 1500);
+  });
+}
+
+// ---------- 排行榜 ----------
+async function loadBoard() {
+  const totals = await sb.rpc('act_totals');
+  if (!totals.error && totals.data?.[0]) {
+    const t = totals.data[0];
+    $('board-stats').innerHTML = [
+      ['总领取', t.total_claimed], ['今日领取', t.today_claimed],
+      ['当前库存', t.available], ['参与人数', t.participants]
+    ].map(([k, v]) => `<div class="act-stat"><b>${v}</b><span>${k}</span></div>`).join('');
+  }
+  const { data, error } = await sb.rpc('act_leaderboard',
+    { p_period: state.boardPeriod, p_line: $('board-line').value || null });
+  $('board-rows').innerHTML = error
+    ? `<tr><td colspan="3">${esc(error.message)}</td></tr>`
+    : (data || []).map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.display_name)}</td><td>${r.total}</td></tr>`).join('')
+      || '<tr><td colspan="3">暂无数据</td></tr>';
+  const recent = await sb.rpc('act_recent_claims', { p_limit: 20 });
+  $('board-recent').innerHTML = (recent.data || []).map(r => `<tr>
+    <td>${fmtTime(r.claimed_at)}</td><td>${esc(r.line_name)}</td><td>${esc(r.display_name)}</td></tr>`).join('')
+    || '<tr><td colspan="3">暂无记录</td></tr>';
+}
+document.querySelectorAll('#view-board [data-period]').forEach(b => b.onclick = () => {
+  state.boardPeriod = b.dataset.period;
+  document.querySelectorAll('#view-board [data-period]').forEach(x => x.classList.toggle('on', x === b));
+  loadBoard();
+});
+$('board-line').onchange = loadBoard;
+
+// ---------- 管理后台 ----------
+document.querySelectorAll('#admin-tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#admin-tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.admin-pane').forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
+  loadAdminTab(b.dataset.tab);
+});
+function loadAdminTab(tab) {
+  ({ review: loadReview, overview: loadOverview, codes: loadCodes,
+     imports: loadImports, claims: loadAdminClaims, settings: loadSettings })[tab]?.();
+}
+
+async function loadReview() {
+  const [{ data: users, error }, { data: limits }] = await Promise.all([
+    sb.from('act_profiles').select('*').order('created_at'),
+    sb.from('act_user_limits').select('*')
+  ]);
+  if (error) { $('admin-users').innerHTML = esc(error.message); return; }
+  const lim = (uid, line) => limits?.find(x => x.user_id === uid && x.line_id === line)?.daily_limit
+    ?? state.settings.per_user_daily;
+  $('admin-users').innerHTML = (users || []).map(u => `
+    <div class="act-user-row" data-user="${u.user_id}">
+      <div class="head"><b>${esc(u.email)}</b>
+        <span class="badge ${u.approved ? 'ok' : 'wait'}">${u.approved ? '已通过' : '待审核'}</span>
+        <span class="badge">${fmtTime(u.created_at)} 申请</span>
+        ${u.approved
+          ? `<button class="ghost" data-act="disable">停用</button>`
+          : `<button data-act="approve">通过</button><button class="danger" data-act="reject">拒绝</button>`}
+      </div>
+      <div class="limits">${state.lines.map(l => `
+        <label>${esc(l.name)} 每日限领
+          <input type="number" min="0" data-limit="${esc(l.id)}" value="${lim(u.user_id, l.id)}"></label>`).join('')}
+        <button class="ghost" data-act="savelimits">保存限领</button>
+      </div>
+    </div>`).join('') || '<p class="lead">还没有人申请。</p>';
+  document.querySelectorAll('.act-user-row').forEach(row => {
+    const uid = row.dataset.user;
+    row.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+      if (b.dataset.act === 'approve' || b.dataset.act === 'disable') {
+        const { error } = await sb.from('act_profiles')
+          .update({ approved: b.dataset.act === 'approve' }).eq('user_id', uid);
+        if (error) return alert(error.message);
+      } else if (b.dataset.act === 'reject') {
+        if (!confirm('拒绝这个申请？用户下次登录会重新申请。')) return;
+        const { error } = await sb.from('act_profiles').delete().eq('user_id', uid);
+        if (error) return alert(error.message);
+      } else if (b.dataset.act === 'savelimits') {
+        const rows = [...row.querySelectorAll('[data-limit]')].map(i => ({
+          user_id: uid, line_id: i.dataset.limit, daily_limit: Math.max(0, parseInt(i.value) || 0)
+        }));
+        const { error } = await sb.from('act_user_limits').upsert(rows);
+        if (error) return alert(error.message);
+        alert('限领已保存');
+      }
+      loadReview();
+    });
+  });
+}
+
+function bars(el, rows, gold) {
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  el.innerHTML = rows.map(([lab, v]) => `<div class="act-bar-row">
+    <span class="lab">${esc(lab)}</span>
+    <span class="act-bar ${gold ? 'gold' : ''}" style="width:${Math.round(v / max * 55)}%"></span>
+    <span>${v}</span></div>`).join('') || '<p class="lead">暂无数据</p>';
+}
+async function loadOverview() {
+  const [{ data: claims }, { data: stats }] = await Promise.all([
+    sb.from('act_claims').select('line_id,claimed_at,user_id').order('claimed_at', { ascending: false }).limit(5000),
+    sb.rpc('act_line_stats')
+  ]);
+  const all = claims || [];
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const stock = (stats || []).reduce((s, l) => s + Number(l.available), 0);
+  $('admin-stats').innerHTML = [
+    ['总领取', all.length],
+    ['今日领取', all.filter(c => new Date(c.claimed_at) >= todayStart).length],
+    ['当前库存', stock],
+    ['参与人数', new Set(all.map(c => c.user_id)).size]
+  ].map(([k, v]) => `<div class="act-stat"><b>${v}</b><span>${k}</span></div>`).join('');
+  const days = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(todayStart); d.setDate(d.getDate() - i);
+    const next = new Date(d); next.setDate(next.getDate() + 1);
+    days.push([`${d.getMonth() + 1}/${d.getDate()}`,
+      all.filter(c => { const t = new Date(c.claimed_at); return t >= d && t < next; }).length]);
+  }
+  bars($('admin-trend'), days);
+  bars($('admin-share'), state.lines.map(l =>
+    [l.name, all.filter(c => c.line_id === l.id).length]), true);
+  bars($('admin-stock'), (stats || []).map(l => [l.name, Number(l.available)]));
+}
+
+async function loadCodes() {
+  let q = sb.from('act_codes').select('*').order('created_at', { ascending: false }).limit(200);
+  if ($('code-line').value) q = q.eq('line_id', $('code-line').value);
+  if ($('code-status').value) q = q.eq('status', $('code-status').value);
+  if ($('code-search').value.trim()) q = q.ilike('code', '%' + $('code-search').value.trim() + '%');
+  const { data, error } = await q;
+  const lineName = id => state.lines.find(l => l.id === id)?.name || id;
+  $('code-rows').innerHTML = error ? `<tr><td colspan="4">${esc(error.message)}</td></tr>`
+    : (data || []).map(c => `<tr><td class="code">${esc(c.code)}</td><td>${esc(lineName(c.line_id))}</td>
+        <td>${c.status === 'available' ? '未领取' : '已领取'}</td><td>${fmtTime(c.created_at)}</td></tr>`).join('')
+      || '<tr><td colspan="4">码库是空的，点「导入激活码」加码</td></tr>';
+}
+$('code-query').onclick = loadCodes;
+$('code-clear').onclick = async () => {
+  const line = $('code-line').value;
+  const name = line ? state.lines.find(l => l.id === line)?.name : '全部线路';
+  if (!confirm(`清空「${name}」所有未领取的码？已领取的不受影响，此操作不可恢复。`)) return;
+  let q = sb.from('act_codes').delete().eq('status', 'available');
+  if (line) q = q.eq('line_id', line);
+  const { error } = await q;
+  $('code-msg').textContent = error ? error.message : '已清空未领取的码。';
+  loadCodes();
+};
+$('code-import-open').onclick = () => { $('import-modal').hidden = false; $('import-msg').textContent = ''; };
+$('import-cancel').onclick = () => $('import-modal').hidden = true;
+$('import-submit').onclick = async () => {
+  const line = $('import-line').value;
+  const codes = [...new Set($('import-text').value.split('\n').map(s => s.trim()).filter(Boolean))];
+  const msg = $('import-msg');
+  if (!codes.length) { msg.textContent = '请粘贴激活码，每行一个。'; return; }
+  msg.textContent = '导入中…';
+  const { data: imp, error: impErr } = await sb.from('act_imports')
+    .insert({ line_id: line, code_count: 0, created_by: state.user.id }).select().single();
+  if (impErr) { msg.textContent = impErr.message; return; }
+  let inserted = 0;
+  for (let i = 0; i < codes.length; i += 500) {
+    const batch = codes.slice(i, i + 500).map(code => ({ line_id: line, code, import_id: imp.id }));
+    const { data, error } = await sb.from('act_codes')
+      .upsert(batch, { onConflict: 'code', ignoreDuplicates: true }).select('id');
+    if (error) { msg.textContent = '导入失败：' + error.message; return; }
+    inserted += data?.length || 0;
+  }
+  await sb.from('act_imports').update({ code_count: inserted }).eq('id', imp.id);
+  msg.textContent = `导入完成：新增 ${inserted} 个，重复跳过 ${codes.length - inserted} 个。`;
+  $('import-text').value = '';
+  loadCodes();
+};
+
+async function loadImports() {
+  const { data, error } = await sb.from('act_imports').select('*')
+    .order('created_at', { ascending: false }).limit(100);
+  const lineName = id => state.lines.find(l => l.id === id)?.name || id;
+  $('import-rows').innerHTML = error ? `<tr><td colspan="3">${esc(error.message)}</td></tr>`
+    : (data || []).map(r => `<tr><td>${fmtTime(r.created_at)}</td>
+        <td>${esc(lineName(r.line_id))}</td><td>${r.code_count}</td></tr>`).join('')
+      || '<tr><td colspan="3">还没有导入记录</td></tr>';
+}
+async function loadAdminClaims() {
+  const { data, error } = await sb.from('act_claims').select('*')
+    .order('claimed_at', { ascending: false }).limit(200);
+  const lineName = id => state.lines.find(l => l.id === id)?.name || id;
+  $('admin-claim-rows').innerHTML = error ? `<tr><td colspan="4">${esc(error.message)}</td></tr>`
+    : (data || []).map(r => `<tr><td>${fmtTime(r.claimed_at)}</td><td>${esc(r.email)}</td>
+        <td>${esc(lineName(r.line_id))}</td><td class="code">${esc(r.code)}</td></tr>`).join('')
+      || '<tr><td colspan="4">还没有领取记录</td></tr>';
+}
+
+function loadSettings() {
+  $('set-per-user').value = state.settings.per_user_daily;
+  $('set-daily-total').value = state.settings.daily_total;
+  $('set-notice').value = state.settings.notice || '';
+  $('set-lines').innerHTML = state.lines.map(l => `
+    <div class="set-line-row" data-line="${esc(l.id)}">
+      <input type="text" value="${esc(l.name)}">
+      <label><input type="checkbox" ${l.enabled ? 'checked' : ''}> 启用</label>
+    </div>`).join('');
+}
+$('set-save').onclick = async () => {
+  const { error } = await sb.from('act_settings').update({
+    per_user_daily: Math.max(0, parseInt($('set-per-user').value) || 0),
+    daily_total: Math.max(0, parseInt($('set-daily-total').value) || 0),
+    notice: $('set-notice').value.trim()
+  }).eq('id', 1);
+  if (error) { $('set-msg').textContent = error.message; return; }
+  for (const row of document.querySelectorAll('.set-line-row')) {
+    const { error: e2 } = await sb.from('act_lines').update({
+      name: row.querySelector('input[type=text]').value.trim() || row.dataset.line,
+      enabled: row.querySelector('input[type=checkbox]').checked
+    }).eq('id', row.dataset.line);
+    if (e2) { $('set-msg').textContent = e2.message; return; }
+  }
+  $('set-msg').textContent = '设置已保存。';
+  await refresh();
+};
+
+init();
