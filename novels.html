@@ -25,13 +25,13 @@
 <body>
 <div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
 <main class="wrap">
-  <h1 class="page">我的小说</h1>
-  <p class="lead">笔名：木子韬。一本书一个平台，独家首发。</p>
+  <h1 class="page novel-gated" hidden>我的小说</h1>
+  <p class="lead novel-gated" hidden>笔名：木子韬。一本书一个平台，独家首发。</p>
 
-  <!-- 管理员登录口：登录后看签约进度等私人信息，未登录只看下面公开作品 -->
+  <!-- 管理员登录口：未登录什么都看不到，只留登录框；管理员登录后才显示作品和说明 -->
   <div class="panel novel-login" id="novel-login-panel">
     <h3>管理员登录</h3>
-    <p class="lead">掏哥自己进去看：用记账管理员邮箱登录，看签约进度和各平台后台。没登录只能看下面公开作品。</p>
+    <p class="lead">掏哥自己进去看：用记账管理员邮箱登录。没登录什么都看不到，登录后才显示作品、说明和签约进度。</p>
     <label>邮箱<input type="email" id="novel-email" autocomplete="email" placeholder="you@example.com"></label>
     <label>密码<input type="password" id="novel-password" autocomplete="current-password" placeholder="至少 6 位"></label>
     <div id="novel-captcha-box" hidden>
@@ -68,13 +68,13 @@
     <button id="novel-notes-save">保存进度</button>
     <p class="lead" id="novel-notes-msg"></p>
   </div>
-  <div class="panel">
+  <div class="panel novel-gated" hidden>
     <h3>已签约 · 在番茄App搜索书名阅读</h3>
     <div class="book"><a href="https://so.toutiao.com/search?dvpf=pc&source=input&keyword=%E5%B0%81%E4%BB%93%E9%82%A3%E6%97%A5%EF%BC%8C%E7%B2%AE%E4%BB%93%E5%B0%91%E4%BA%86%E4%B8%89%E7%99%BE%E4%B8%80%E5%8D%81%E4%B8%83%E7%9F%B3%E7%B1%B3%20%E7%95%AA%E8%8C%84%E5%B0%8F%E8%AF%B4" target="_blank" rel="noopener"><b>《封仓那日，粮仓少了三百一十七石米》</b></a><span>番茄小说 · 短故事 · 已签约（在番茄App搜索书名阅读）</span><a class="read" href="https://so.toutiao.com/search?dvpf=pc&source=input&keyword=%E5%B0%81%E4%BB%93%E9%82%A3%E6%97%A5%EF%BC%8C%E7%B2%AE%E4%BB%93%E5%B0%91%E4%BA%86%E4%B8%89%E7%99%BE%E4%B8%80%E5%8D%81%E4%B8%83%E7%9F%B3%E7%B1%B3%20%E7%95%AA%E8%8C%84%E5%B0%8F%E8%AF%B4" target="_blank" rel="noopener">去搜索 →</a></div>
     <div class="book"><a href="https://so.toutiao.com/search?dvpf=pc&source=input&keyword=%E4%B8%88%E5%A4%AB%E5%B8%A6%E4%BA%BA%E6%9D%A5%E9%A2%86%E7%BB%93%E5%A9%9A%E8%AF%81%EF%BC%8C%E7%AA%97%E5%8F%A3%E5%90%8E%E9%9D%A2%E5%9D%90%E7%9A%84%E6%98%AF%E6%88%91%20%E7%95%AA%E8%8C%84%E5%B0%8F%E8%AF%B4" target="_blank" rel="noopener"><b>《丈夫带人来领结婚证，窗口后面坐的是我》</b></a><span>番茄小说 · 短故事 · 已签约（在番茄App搜索书名阅读）</span><a class="read" href="https://so.toutiao.com/search?dvpf=pc&source=input&keyword=%E4%B8%88%E5%A4%AB%E5%B8%A6%E4%BA%BA%E6%9D%A5%E9%A2%86%E7%BB%93%E5%A9%9A%E8%AF%81%EF%BC%8C%E7%AA%97%E5%8F%A3%E5%90%8E%E9%9D%A2%E5%9D%90%E7%9A%84%E6%98%AF%E6%88%91%20%E7%95%AA%E8%8C%84%E5%B0%8F%E8%AF%B4" target="_blank" rel="noopener">去搜索 →</a></div>
     <div class="book"><a href="https://so.toutiao.com/search?dvpf=pc&source=input&keyword=%E6%9B%BF%E4%BB%96%E6%8C%A1%E5%AE%8C%E4%B9%9D%E9%81%93%E5%A4%A9%E9%9B%B7%EF%BC%8C%E6%88%91%E6%8A%8A%E5%A9%9A%E4%B9%A6%E7%83%A7%E4%BA%86%20%E7%95%AA%E8%8C%84%E5%B0%8F%E8%AF%B4" target="_blank" rel="noopener"><b>《替他挡完九道天雷，我把婚书烧了》</b></a><span>番茄小说 · 短故事 · 已签约（在番茄App搜索书名阅读）</span><a class="read" href="https://so.toutiao.com/search?dvpf=pc&source=input&keyword=%E6%9B%BF%E4%BB%96%E6%8C%A1%E5%AE%8C%E4%B9%9D%E9%81%93%E5%A4%A9%E9%9B%B7%EF%BC%8C%E6%88%91%E6%8A%8A%E5%A9%9A%E4%B9%A6%E7%83%A7%E4%BA%86%20%E7%95%AA%E8%8C%84%E5%B0%8F%E8%AF%B4" target="_blank" rel="noopener">去搜索 →</a></div>
   </div>
-  <div class="panel">
+  <div class="panel novel-gated" hidden>
     <h3>长篇连载中</h3>
     <div class="book"><b>《夜班保安，怪谈别敲门》</b><span>番茄小说 · 悬疑灵异 · 连载中</span></div>
     <div class="book"><b>《全世界都重生了，就我没重生》</b><span>番茄小说 · 都市脑洞 · 连载中</span></div>
@@ -90,6 +90,6 @@
 </main>
 <footer>© 木子Tao · muzitao.cn</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="novels.js?v=20270101-adminlogin"></script>
+<script src="novels.js?v=20270101-loginonly"></script>
 </body>
 </html>

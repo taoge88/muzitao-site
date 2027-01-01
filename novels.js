@@ -54,7 +54,15 @@ async function checkAdmin(user) {
   return rpc.data === true || prof.data?.is_admin === true;
 }
 
+function setGatedVisible(visible) {
+  document.querySelectorAll('.novel-gated').forEach(el => {
+    el.hidden = !visible;
+    el.style.display = visible ? '' : 'none';
+  });
+}
+
 function showLogin(msg) {
+  setGatedVisible(false);
   $('novel-login-panel').hidden = false;
   $('novel-private-panel').hidden = true;
   if (msg) $('novel-login-msg').textContent = msg;
@@ -62,6 +70,7 @@ function showLogin(msg) {
 }
 
 async function showPrivate(user) {
+  setGatedVisible(true);
   $('novel-login-panel').hidden = true;
   $('novel-private-panel').hidden = false;
   $('novel-admin-user').textContent = maskEmail(user.email) + '（管理员）';
