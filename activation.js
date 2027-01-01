@@ -9,8 +9,11 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtTime = t => new Date(t).toLocaleString('zh-CN', { hour12: false });
 const maskEmail = e => { const p = String(e || '').split('@')[0]; return p.length > 3 ? p.slice(0, 2) + '***@' + String(e).split('@')[1] : e; };
+// 显示「名字（打码邮箱）」；没填名字时只显示打码邮箱
+const displayUser = (name, email) => String(name || '').trim()
+  ? `${String(name).trim()}（${maskEmail(email)}）` : maskEmail(email);
 
-const state = { user: null, isAdmin: false, approved: false, lines: [], settings: null,
+const state = { user: null, isAdmin: false, approved: false, profileName: '', lines: [], settings: null,
   view: 'claim', boardPeriod: 'all', myPage: 0, myTotal: 0, adminLoaded: {} };
 const PAGE_SIZE = 10;
 
@@ -39,11 +42,23 @@ async function refresh() {
   let { data: profile, error } = await sb.from('act_profiles')
     .select('*').eq('user_id', state.user.id).maybeSingle();
   if (error) { setupBanner(); show('auth'); return; }
+  // 注册时填的名字存在 auth user_metadata（本机 localStorage 兜底），首次登录写入申请资料
+  const metaName = String(state.user.user_metadata?.name
+    || localStorage.getItem('act_pending_name') || '').trim();
   if (!profile && !state.isAdmin) {
-    const ins = await sb.from('act_profiles')
-      .insert({ user_id: state.user.id, email: state.user.email }).select().single();
+    let ins = await sb.from('act_profiles')
+      .insert({ user_id: state.user.id, email: state.user.email, name: metaName }).select().single();
+    if (ins.error) // name 列还没建（SQL 未跑）时退回旧写法，不挡注册
+      ins = await sb.from('act_profiles')
+        .insert({ user_id: state.user.id, email: state.user.email }).select().single();
     profile = ins.data || null;
   }
+  // name 列已建、资料里还没名字、但注册时填过：补写进去
+  if (profile && 'name' in profile && !profile.name && metaName) {
+    const { error: nameErr } = await sb.rpc('act_set_name', { p_name: metaName });
+    if (!nameErr) profile.name = metaName;
+  }
+  state.profileName = String(profile?.name || '').trim();
   state.approved = state.isAdmin || profile?.approved === true;
   const linesRes = await sb.from('act_lines').select('*').order('sort');
   const setRes = await sb.from('act_settings').select('*').eq('id', 1).maybeSingle();
@@ -54,10 +69,22 @@ async function refresh() {
   notice.hidden = !state.settings.notice;
   notice.textContent = state.settings.notice || '';
   fillLineSelects();
-  if (!state.approved) { $('act-nav').hidden = true; show('waiting'); return; }
+  // 老用户没填名字：先补名字再进（name 列未建时 profile 里没有 name 键，不拦截）
+  const needName = !state.isAdmin && profile && 'name' in profile && !state.profileName;
+  if (needName || !state.approved) {
+    $('act-nav').hidden = true;
+    $('waiting-name-box').hidden = !needName;
+    $('waiting-title').textContent = needName ? '先填名字' : '等待审核';
+    $('waiting-hint').textContent = needName
+      ? '填上名字管理员才知道你是谁，领取记录和排行榜也会显示名字。'
+      : '你的申请已提交，管理员审核通过后就能领取激活码。审核后刷新本页即可。';
+    show('waiting');
+    return;
+  }
   $('act-nav').hidden = false;
   $('act-nav-admin').hidden = !state.isAdmin;
-  $('act-user').textContent = maskEmail(state.user.email) + (state.isAdmin ? '（管理员）' : '');
+  $('act-user').textContent = displayUser(state.profileName, state.user.email)
+    + (state.isAdmin ? '（管理员）' : '');
   show(state.view);
   loadView(state.view);
 }
@@ -83,13 +110,20 @@ function fillLineSelects() {
 
 // ---------- 登录 / 注册 ----------
 async function authAction(register) {
+  const name = $('auth-name').value.trim();
   const email = $('auth-email').value.trim(), password = $('auth-password').value;
   const msg = $('auth-msg'); msg.textContent = '';
+  if (register && !name) { msg.textContent = '注册请先填名字，管理员靠名字认人。'; $('auth-name').focus(); return; }
   if (!email || password.length < 6) { msg.textContent = '请填邮箱，密码至少 6 位。'; return; }
+  if (register) localStorage.setItem('act_pending_name', name);
   const { data, error } = register
-    ? await sb.auth.signUp({ email, password })
+    ? await sb.auth.signUp({ email, password, options: { data: { name } } })
     : await sb.auth.signInWithPassword({ email, password });
-  if (error) { msg.textContent = '失败：' + error.message; return; }
+  if (error) {
+    msg.textContent = /already registered/i.test(error.message)
+      ? '这个邮箱已经注册过了，直接点「登录」。' : '失败：' + error.message;
+    return;
+  }
   if (register && !data.session) { msg.textContent = '注册成功，请用刚注册的邮箱密码登录。'; return; }
   state.user = data.user; await refresh();
 }
@@ -100,6 +134,15 @@ async function logout() { await sb.auth.signOut(); state.user = null; state.view
 $('act-logout').onclick = logout;
 $('waiting-logout').onclick = logout;
 $('waiting-refresh').onclick = refresh;
+$('waiting-save-name').onclick = async () => {
+  const name = $('waiting-name').value.trim();
+  const msg = $('waiting-msg'); msg.textContent = '';
+  if (!name) { msg.textContent = '请填名字。'; $('waiting-name').focus(); return; }
+  const { error } = await sb.rpc('act_set_name', { p_name: name });
+  if (error) { msg.textContent = '保存失败：' + error.message; return; }
+  localStorage.setItem('act_pending_name', name);
+  await refresh();
+};
 document.querySelectorAll('#act-nav button[data-view]').forEach(b =>
   b.onclick = () => { show(b.dataset.view); loadView(b.dataset.view); });
 
@@ -204,7 +247,8 @@ async function loadReview() {
     ?? state.settings.per_user_daily;
   $('admin-users').innerHTML = (users || []).map(u => `
     <div class="act-user-row" data-user="${u.user_id}">
-      <div class="head"><b>${esc(u.email)}</b>
+      <div class="head"><b>${esc(String(u.name || '').trim() || '未填名字')}</b>
+        <span class="badge">${esc(maskEmail(u.email))}</span>
         <span class="badge ${u.approved ? 'ok' : 'wait'}">${u.approved ? '已通过' : '待审核'}</span>
         <span class="badge">${fmtTime(u.created_at)} 申请</span>
         ${u.approved
@@ -333,11 +377,15 @@ async function loadImports() {
       || '<tr><td colspan="3">还没有导入记录</td></tr>';
 }
 async function loadAdminClaims() {
-  const { data, error } = await sb.from('act_claims').select('*')
-    .order('claimed_at', { ascending: false }).limit(200);
+  const [{ data, error }, { data: profiles }] = await Promise.all([
+    sb.from('act_claims').select('*').order('claimed_at', { ascending: false }).limit(200),
+    sb.from('act_profiles').select('user_id,name')
+  ]);
+  const nameOf = r => String(r.name || '').trim()
+    || profiles?.find(p => p.user_id === r.user_id)?.name || '';
   const lineName = id => state.lines.find(l => l.id === id)?.name || id;
   $('admin-claim-rows').innerHTML = error ? `<tr><td colspan="4">${esc(error.message)}</td></tr>`
-    : (data || []).map(r => `<tr><td>${fmtTime(r.claimed_at)}</td><td>${esc(r.email)}</td>
+    : (data || []).map(r => `<tr><td>${fmtTime(r.claimed_at)}</td><td>${esc(displayUser(nameOf(r), r.email))}</td>
         <td>${esc(lineName(r.line_id))}</td><td class="code">${esc(r.code)}</td></tr>`).join('')
       || '<tr><td colspan="4">还没有领取记录</td></tr>';
 }

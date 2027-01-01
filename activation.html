@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>激活码自助领取 · 木子Tao</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="activation.css?v=20270101">
+<link rel="stylesheet" href="activation.css?v=20270101-name">
 </head>
 <body>
 <div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
@@ -25,7 +25,8 @@
   <!-- 登录 / 注册 / 申请 -->
   <section id="view-auth" class="panel act-auth">
     <h3 id="auth-title">登录领取</h3>
-    <p class="lead" id="auth-hint">用邮箱登录。第一次用先注册，注册后等管理员审核通过就能领取。</p>
+    <p class="lead" id="auth-hint">用邮箱登录。第一次用先注册（名字必填，管理员靠名字认人），注册后等管理员审核通过就能领取。</p>
+    <label>名字（注册必填）<input type="text" id="auth-name" autocomplete="name" maxlength="30" placeholder="例如：坏坏"></label>
     <label>邮箱<input type="email" id="auth-email" autocomplete="email" placeholder="you@example.com"></label>
     <label>密码<input type="password" id="auth-password" autocomplete="current-password" placeholder="至少 6 位"></label>
     <div class="row">
@@ -35,9 +36,14 @@
     <p class="act-msg" id="auth-msg"></p>
   </section>
 
-  <section id="view-waiting" class="panel" hidden>
-    <h3>等待审核</h3>
-    <p class="lead">你的申请已提交，管理员审核通过后就能领取激活码。审核后刷新本页即可。</p>
+  <section id="view-waiting" class="panel act-auth" hidden>
+    <h3 id="waiting-title">等待审核</h3>
+    <p class="lead" id="waiting-hint">你的申请已提交，管理员审核通过后就能领取激活码。审核后刷新本页即可。</p>
+    <div id="waiting-name-box" hidden>
+      <label>名字（必填，管理员靠名字认人）<input type="text" id="waiting-name" autocomplete="name" maxlength="30" placeholder="例如：坏坏"></label>
+      <div class="row"><button id="waiting-save-name">保存名字</button></div>
+      <p class="act-msg" id="waiting-msg"></p>
+    </div>
     <button id="waiting-refresh">刷新状态</button>
     <button id="waiting-logout" class="ghost">退出登录</button>
   </section>
@@ -172,6 +178,6 @@
 
 <footer>© 木子Tao · muzitao.cn</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="activation.js?v=20270101"></script>
+<script src="activation.js?v=20270101-name"></script>
 </body>
 </html>
