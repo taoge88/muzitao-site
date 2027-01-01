@@ -470,7 +470,12 @@ async function loadReview() {
     ?? state.settings.per_user_daily;
   $('admin-users').innerHTML = (users || []).map(u => `
     <div class="act-user-row" data-user="${u.user_id}">
-      <div class="head"><b>${esc(String(u.name || '').trim() || '未填名字')}</b>
+      <div class="head">
+        <span class="act-name-edit">
+          <input type="text" data-name maxlength="30" value="${esc(String(u.name || '').trim())}"
+            placeholder="未填名字，点这里设置" aria-label="用户名字">
+          <button class="ghost" data-act="savename">保存名字</button>
+        </span>
         <span class="badge">${esc(maskEmail(u.email))}</span>
         <span class="badge ${u.approved ? 'ok' : 'wait'}">${u.approved ? '已通过' : '待审核'}</span>
         <span class="badge">${fmtTime(u.created_at)} 申请</span>
@@ -486,8 +491,34 @@ async function loadReview() {
     </div>`).join('') || '<p class="lead">还没有人申请。</p>';
   document.querySelectorAll('.act-user-row').forEach(row => {
     const uid = row.dataset.user;
+    const nameInput = row.querySelector('[data-name]');
+    nameInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') row.querySelector('[data-act="savename"]').click();
+    });
     row.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
-      if (b.dataset.act === 'approve' || b.dataset.act === 'disable') {
+      if (b.dataset.act === 'savename') {
+        // 管理员给任意用户改/设置名字（未填名字的也能设置）
+        const name = nameInput.value.trim();
+        if (!name) { alert('名字不能为空，请填一个名字再保存。'); nameInput.focus(); return; }
+        if (name.length > 30) { alert('名字太长了（最多 30 个字）。'); nameInput.focus(); return; }
+        b.disabled = true;
+        // 优先走后台函数：同时同步历史领取记录，排行榜/领取记录立刻显示新名字
+        let { error } = await sb.rpc('act_admin_set_name', { p_user_id: uid, p_name: name });
+        if (error) {
+          // 函数还没建（SQL 未跑）时退回直改申请资料（管理员 RLS 允许），名字照样生效，
+          // 只是旧领取记录里的名字快照要等 SQL 跑完后下次改名才同步
+          const fb = await sb.from('act_profiles').update({ name })
+            .eq('user_id', uid).select('user_id');
+          error = fb.error || (fb.data?.length ? null : new Error('保存失败，请确认你是管理员后重试。'));
+        }
+        b.disabled = false;
+        if (error) return alert(error.message);
+        if (uid === state.user.id) {
+          state.profileName = name;
+          $('act-user').textContent = displayUser(name, state.user.email) + '（管理员）';
+        }
+        alert('名字已保存：' + name);
+      } else if (b.dataset.act === 'approve' || b.dataset.act === 'disable') {
         const { error } = await sb.from('act_profiles')
           .update({ approved: b.dataset.act === 'approve' }).eq('user_id', uid);
         if (error) return alert(error.message);

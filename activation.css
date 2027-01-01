@@ -37,6 +37,9 @@ input[type=text],input[type=email],input[type=password],input[type=number],texta
 .act-user-row{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;background:#fff}
 .act-user-row .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .act-user-row .head b{color:var(--green)}
+.act-name-edit{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.act-name-edit input[type=text]{width:180px;margin-top:0;padding:9px 12px;font-weight:700;color:var(--green)}
+.act-name-edit button{margin-top:0}
 .badge{font-size:12px;border-radius:999px;padding:2px 10px;border:1px solid var(--line)}
 .badge.ok{color:var(--green2);border-color:var(--green2)}
 .badge.wait{color:#b3261e;border-color:#e5a3a3}
