@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的 NAS · 木子Tao</title>
+<meta name="description" content="木子Tao 私人 NAS 入口">
+<link rel="stylesheet" href="style.css">
+<style>
+.nas-login label{display:block;margin-top:12px;color:var(--muted);font-size:14px}
+.nas-login input[type=email],.nas-login input[type=password],.nas-login input[type=text]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff;margin-top:6px;font-family:inherit}
+.nas-msg{color:#a33;min-height:1.4em}
+.nas-captcha-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.nas-captcha-row canvas{border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.nas-captcha-row input{flex:1;min-width:140px}
+.nas-captcha-row button{margin-top:0}
+.nas-admin-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.nas-admin-bar button{margin-top:0}
+.nas-open{display:block;text-align:center;background:var(--green2);color:#fff;border-radius:14px;padding:22px 20px;font-size:22px;font-weight:700;margin-top:16px}
+.nas-open:hover{background:var(--green)}
+.nas-status{margin-top:14px;color:#a33;line-height:1.8}
+.nas-notes{color:var(--muted);line-height:1.9;margin-top:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
+<main class="wrap">
+  <h1 class="page">我的 NAS</h1>
+  <p class="lead">掏哥家里的私人云盘，文件都在 NAS 里。管理员登录后从这里打开，就能浏览、上传、下载。</p>
+
+  <div class="panel" id="nas-panel" hidden>
+    <div class="nas-admin-bar">
+      <h3>NAS 入口</h3>
+      <span><span id="nas-admin-user"></span> <button id="nas-logout">退出</button></span>
+    </div>
+    <a class="nas-open" href="https://nas.muzitao.cn" target="_blank" rel="noopener">打开我的 NAS</a>
+    <p class="nas-status">状态：隧道还没接通，现在点开会打不开。接通后这里就能进 NAS 浏览、上传、下载。</p>
+    <p class="nas-notes">文件在家里 NAS，不占网站空间；下载走家里宽带，不占网站流量；NAS 要开着才能进。</p>
+  </div>
+
+  <div class="panel nas-login" id="nas-login-panel">
+    <h3>管理员登录</h3>
+    <p class="lead">只有掏哥自己能进：用记账管理员邮箱登录，登录后才显示 NAS 入口。</p>
+    <label>邮箱<input type="email" id="nas-email" autocomplete="email" placeholder="you@example.com"></label>
+    <label>密码<input type="password" id="nas-password" autocomplete="current-password" placeholder="至少 6 位"></label>
+    <div id="nas-captcha-box" hidden>
+      <label>验证码（输错 3 次后需要填写，防外挂刷流量）
+        <span class="nas-captcha-row">
+          <canvas id="nas-captcha-img" width="140" height="48" title="看不清点右边换一张"></canvas>
+          <input type="text" id="nas-captcha" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="输入图中 4 位">
+          <button type="button" id="nas-captcha-refresh">换一张</button>
+        </span>
+      </label>
+    </div>
+    <button id="nas-login">登录</button>
+    <p class="nas-msg" id="nas-login-msg"></p>
+  </div>
+</main>
+<footer>© 木子Tao · muzitao.cn</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nas.js?v=20270101-nas"></script>
+<script src="analytics.js?v=20270101-stats"></script>
+</body>
+</html>
