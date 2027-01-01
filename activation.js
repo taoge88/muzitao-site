@@ -92,6 +92,10 @@ async function refresh() {
 function show(view) {
   for (const v of ['auth', 'waiting', 'claim', 'board', 'admin'])
     $('view-' + v).hidden = v !== view;
+  // 未登录只看登录/注册，未审核只看等待审核：顶部导航和公告都不露
+  const inApp = ['claim', 'board', 'admin'].includes(view);
+  $('act-nav').hidden = !inApp;
+  if (!inApp) $('act-notice').hidden = true;
   document.querySelectorAll('#act-nav button[data-view]').forEach(b =>
     b.classList.toggle('on', b.dataset.view === view));
   if (['claim', 'board', 'admin'].includes(view)) state.view = view;
