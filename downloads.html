@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下载 · 木子Tao</title>
+<meta name="description" content="木子Tao 常用小工具下载">
+<link rel="stylesheet" href="style.css">
+<style>
+.dl-login label,.dl-form label{display:block;margin-top:12px;color:var(--muted);font-size:14px}
+.dl-login input[type=email],.dl-login input[type=password],.dl-login input[type=text],
+.dl-form input[type=text],.dl-form input[type=url],.dl-form input[type=number],.dl-form textarea{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff;margin-top:6px;font-family:inherit}
+.dl-form textarea{min-height:72px;line-height:1.6}
+.dl-msg{color:#a33;min-height:1.4em}
+.dl-captcha-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.dl-captcha-row canvas{border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.dl-captcha-row input{flex:1;min-width:140px}
+.dl-captcha-row button{margin-top:0}
+.dl-admin-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.dl-admin-bar button{margin-top:0}
+.dl-item{padding:16px 0;border-bottom:1px solid var(--line)}
+.dl-item:last-child{border-bottom:0}
+.dl-item h3{margin:0 0 6px}
+.dl-item p{margin:0;color:var(--muted);font-size:14px;line-height:1.7}
+.dl-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.dl-badge{font-size:12px;color:var(--gold);border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:#fff}
+.dl-badge.private{color:#a33}
+.dl-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.dl-actions a.dl-btn{background:var(--green2);color:#fff;border-radius:10px;padding:10px 20px;font-size:15px}
+.dl-actions a.dl-btn:hover{background:var(--green)}
+.dl-actions button{margin-top:0;padding:9px 16px;font-size:14px}
+.dl-actions button.dl-del{background:#a33}
+.dl-actions button.dl-ghost{background:#fff;color:var(--green);border:1px solid var(--line)}
+.dl-check{display:flex;align-items:center;gap:8px;margin-top:14px;color:var(--ink);font-size:15px}
+.dl-check input{width:20px;height:20px}
+.dl-empty{color:var(--muted);line-height:1.8;padding:10px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
+<main class="wrap">
+  <h1 class="page">下载</h1>
+  <p class="lead">常用小工具放这儿，点下载就能拿。标为公开的谁都能下；私人的只有掏哥登录后能看到。</p>
+
+  <div class="panel">
+    <div class="dl-admin-bar">
+      <h3 id="dl-list-title">公开工具</h3>
+      <span id="dl-admin-box" hidden><span id="dl-admin-user"></span> <button id="dl-logout">退出</button></span>
+    </div>
+    <div id="dl-list"><p class="dl-empty">加载中…</p></div>
+    <p class="lead" id="dl-list-msg"></p>
+  </div>
+
+  <div class="panel dl-form" id="dl-form-panel" hidden>
+    <h3 id="dl-form-title">新增工具</h3>
+    <p class="lead">下载链接填 NAS 分享链接或网盘链接，只存数据库，不会写进网页源码。默认不公开，勾了「公开」别人才看得到。</p>
+    <label>名称<input type="text" id="dl-name" maxlength="80" placeholder="例如：某某小工具 v1.0"></label>
+    <label>说明<textarea id="dl-desc" maxlength="500" placeholder="这个工具是干嘛的，一两句说清"></textarea></label>
+    <label>分类<input type="text" id="dl-category" maxlength="40" placeholder="例如：常用工具 / 安装包 / 文档"></label>
+    <label>下载链接<input type="url" id="dl-url" maxlength="1000" placeholder="https://…（NAS 分享链接或网盘链接）"></label>
+    <label>排序（数字小的排前面）<input type="number" id="dl-sort" value="0" step="1"></label>
+    <label class="dl-check"><input type="checkbox" id="dl-public"> 公开（不勾就只有你自己登录后能看到）</label>
+    <div class="dl-actions">
+      <button id="dl-save">保存工具</button>
+      <button id="dl-cancel" class="dl-ghost" hidden>取消编辑</button>
+    </div>
+    <p class="dl-msg" id="dl-form-msg"></p>
+  </div>
+
+  <div class="panel dl-login" id="dl-login-panel">
+    <h3>管理员登录</h3>
+    <p class="lead">掏哥自己进去管工具：用记账管理员邮箱登录，登录后能看全部工具、新增和编辑。</p>
+    <label>邮箱<input type="email" id="dl-email" autocomplete="email" placeholder="you@example.com"></label>
+    <label>密码<input type="password" id="dl-password" autocomplete="current-password" placeholder="至少 6 位"></label>
+    <div id="dl-captcha-box" hidden>
+      <label>验证码（输错 3 次后需要填写，防外挂刷流量）
+        <span class="dl-captcha-row">
+          <canvas id="dl-captcha-img" width="140" height="48" title="看不清点右边换一张"></canvas>
+          <input type="text" id="dl-captcha" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="输入图中 4 位">
+          <button type="button" id="dl-captcha-refresh">换一张</button>
+        </span>
+      </label>
+    </div>
+    <button id="dl-login">登录管理</button>
+    <p class="dl-msg" id="dl-login-msg"></p>
+  </div>
+</main>
+<footer>© 木子Tao · muzitao.cn</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="downloads.js?v=20270101-downloads"></script>
+<script src="analytics.js?v=20270101-stats"></script>
+</body>
+</html>
