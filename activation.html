@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>激活码自助领取 · 木子Tao</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="activation.css?v=20270101-adminnamefix">
+<link rel="stylesheet" href="activation.css?v=20270101-captcha3">
 </head>
 <body>
 <div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
@@ -29,6 +29,15 @@
     <label id="auth-name-label" hidden style="display:none">名字（必填，管理员靠名字认人）<input type="text" id="auth-name" autocomplete="name" maxlength="30" placeholder="例如：坏坏"></label>
     <label>邮箱<input type="email" id="auth-email" autocomplete="email" placeholder="you@example.com"></label>
     <label>密码<input type="password" id="auth-password" autocomplete="current-password" placeholder="至少 6 位"></label>
+    <div id="auth-captcha-box" hidden style="display:none">
+      <label>验证码（输错 3 次后需要填写，防外挂刷流量）
+        <span class="act-captcha-row">
+          <canvas id="auth-captcha-img" width="140" height="48" title="看不清点右边换一张"></canvas>
+          <input type="text" id="auth-captcha" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="输入图中 4 位">
+          <button type="button" id="auth-captcha-refresh" class="ghost">换一张</button>
+        </span>
+      </label>
+    </div>
     <div class="row">
       <button id="auth-login">登录</button>
       <button id="auth-register" class="ghost">注册账号</button>
@@ -178,6 +187,6 @@
 
 <footer>© 木子Tao · muzitao.cn</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="activation.js?v=20270101-adminnamefix"></script>
+<script src="activation.js?v=20270101-captcha3"></script>
 </body>
 </html>

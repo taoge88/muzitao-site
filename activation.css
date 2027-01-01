@@ -54,3 +54,8 @@ input[type=text],input[type=email],input[type=password],input[type=number],texta
 .set-line-row{display:flex;gap:10px;align-items:center;margin-top:10px}
 .set-line-row input[type=text]{flex:1}
 .set-line-row label{margin:0;display:flex;gap:6px;align-items:center}
+
+.act-captcha-row{display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.act-captcha-row canvas{border:1px solid var(--line);border-radius:10px;background:#fff8ec;flex:none}
+.act-captcha-row input{flex:1;min-width:130px;margin-top:0;text-transform:uppercase;letter-spacing:3px}
+.act-captcha-row button{margin-top:0;flex:none}

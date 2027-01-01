@@ -186,6 +186,72 @@ function fillLineSelects() {
 }
 
 // ---------- 登录 / 注册 ----------
+
+// ---------- 防刷验证码：登录/注册输错 3 次后，必须填图形验证码才能继续 ----------
+// 本地生成、免费、无需第三方账号；失败次数存本机，30 分钟无失败自动清零，登录成功清零。
+// 注意：这是页面层防刷（挡住在页面上开外挂/脚本连点）；绕过页面直连接口的，靠 Supabase 自带限流，
+// 要更强可再接 Cloudflare Turnstile（需掏哥的 Cloudflare 账号建站点密钥 + Supabase 后台开启）。
+const CAPTCHA_AFTER = 3;
+const AUTH_FAIL_KEY = 'act_auth_fails';
+let captchaCode = '';
+function loadAuthFails() {
+  try {
+    const v = JSON.parse(localStorage.getItem(AUTH_FAIL_KEY) || 'null');
+    if (!v || Date.now() - v.t > 30 * 60 * 1000) return 0;
+    return Math.max(0, v.n | 0);
+  } catch { return 0; }
+}
+function saveAuthFails(n) {
+  try {
+    if (n <= 0) localStorage.removeItem(AUTH_FAIL_KEY);
+    else localStorage.setItem(AUTH_FAIL_KEY, JSON.stringify({ n, t: Date.now() }));
+  } catch { /* 本机存不了也不挡登录 */ }
+}
+function newCaptcha() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // 去掉易混的 I/L/O/0/1
+  captchaCode = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  const cv = $('auth-captcha-img'); if (!cv) return;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff8ec'; ctx.fillRect(0, 0, cv.width, cv.height);
+  for (let i = 0; i < 5; i++) { // 干扰线
+    ctx.strokeStyle = `rgba(${120 + Math.random() * 80 | 0},${100 + Math.random() * 60 | 0},40,.45)`;
+    ctx.beginPath();
+    ctx.moveTo(Math.random() * cv.width, Math.random() * cv.height);
+    ctx.lineTo(Math.random() * cv.width, Math.random() * cv.height);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 40; i++) { // 噪点
+    ctx.fillStyle = `rgba(90,110,90,${.15 + Math.random() * .3})`;
+    ctx.fillRect(Math.random() * cv.width, Math.random() * cv.height, 2, 2);
+  }
+  const colors = ['#1d4d33', '#8a6d00', '#7a3b1e', '#205a6e'];
+  [...captchaCode].forEach((ch, i) => {
+    ctx.save();
+    ctx.font = `bold ${26 + Math.random() * 6 | 0}px Georgia, serif`;
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.translate(20 + i * 32, 33 + (Math.random() * 6 - 3));
+    ctx.rotate((Math.random() * 24 - 12) * Math.PI / 180);
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+  });
+  $('auth-captcha').value = '';
+}
+function updateCaptchaUI() {
+  const need = loadAuthFails() >= CAPTCHA_AFTER;
+  const box = $('auth-captcha-box');
+  box.hidden = !need;
+  box.style.display = need ? '' : 'none';
+  if (need && !captchaCode) newCaptcha();
+  if (!need) { captchaCode = ''; $('auth-captcha').value = ''; }
+  return need;
+}
+function recordAuthFail() {
+  const n = loadAuthFails() + 1;
+  saveAuthFails(n);
+  if (n >= CAPTCHA_AFTER) { captchaCode = ''; updateCaptchaUI(); }
+  return n;
+}
+
 // 登录只邮箱+密码；点「注册账号」才显示名字（必填）
 let authMode = 'login';
 function setAuthMode(mode) {
@@ -203,6 +269,7 @@ function setAuthMode(mode) {
   $('auth-register').classList.toggle('ghost', !reg);
   $('auth-password').autocomplete = reg ? 'new-password' : 'current-password';
   $('auth-msg').textContent = '';
+  updateCaptchaUI();
   if (reg) $('auth-name').focus();
 }
 async function authAction(register) {
@@ -211,17 +278,38 @@ async function authAction(register) {
   const msg = $('auth-msg'); msg.textContent = '';
   if (register && !name) { msg.textContent = '注册请先填名字，管理员靠名字认人。'; $('auth-name').focus(); return; }
   if (!email || password.length < 6) { msg.textContent = '请填邮箱，密码至少 6 位。'; return; }
+  // 输错 3 次后：先过验证码，验证码一次性、每次尝试后换新图
+  if (loadAuthFails() >= CAPTCHA_AFTER) {
+    const input = $('auth-captcha').value.trim().toUpperCase();
+    if (!input) { msg.textContent = '输错次数较多，请先填验证码。'; $('auth-captcha').focus(); return; }
+    if (input !== captchaCode) {
+      msg.textContent = '验证码不对，已换一张，请重新填。';
+      newCaptcha(); $('auth-captcha').focus(); return;
+    }
+    captchaCode = ''; // 用过即作废，下次尝试要填新图
+  }
   if (register) localStorage.setItem('act_pending_name', name);
-  const { data, error } = register
-    ? await sb.auth.signUp({ email, password, options: { data: { name } } })
-    : await sb.auth.signInWithPassword({ email, password });
+  $('auth-login').disabled = true; $('auth-register').disabled = true;
+  let data, error;
+  try {
+    ({ data, error } = register
+      ? await sb.auth.signUp({ email, password, options: { data: { name } } })
+      : await sb.auth.signInWithPassword({ email, password }));
+  } finally {
+    $('auth-login').disabled = false; $('auth-register').disabled = false;
+  }
   if (error) {
     if (/already registered/i.test(error.message)) {
       setAuthMode('login');
       msg.textContent = '这个邮箱已经注册过了，直接登录就行。';
-    } else msg.textContent = '失败：' + error.message;
+    } else {
+      const n = recordAuthFail();
+      msg.textContent = '失败：' + error.message
+        + (n >= CAPTCHA_AFTER ? ' 输错次数较多，下次请先填验证码。' : `（已输错 ${n} 次，输错 ${CAPTCHA_AFTER} 次后要填验证码）`);
+    }
     return;
   }
+  saveAuthFails(0); updateCaptchaUI();
   if (register && !data.session) {
     setAuthMode('login');
     msg.textContent = '注册成功，请用刚注册的邮箱密码登录。';
@@ -235,6 +323,12 @@ $('auth-register').onclick = () => authMode === 'login' ? setAuthMode('register'
 $('auth-password').addEventListener('keydown', e => {
   if (e.key === 'Enter') authAction(authMode === 'register');
 });
+$('auth-captcha-refresh').onclick = () => { newCaptcha(); $('auth-captcha').focus(); };
+$('auth-captcha-img').onclick = () => newCaptcha();
+$('auth-captcha').addEventListener('keydown', e => {
+  if (e.key === 'Enter') authAction(authMode === 'register');
+});
+updateCaptchaUI();
 async function logout() {
   // 先立刻清状态和界面（不等网络），退出后只剩登录/注册
   refreshSeq++;
