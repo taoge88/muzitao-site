@@ -14,7 +14,7 @@ const displayUser = (name, email) => String(name || '').trim()
   ? `${String(name).trim()}（${maskEmail(email)}）` : maskEmail(email);
 
 const state = { user: null, isAdmin: false, approved: false, profileName: '', lines: [], settings: null,
-  view: 'claim', boardPeriod: 'all', myPage: 0, myTotal: 0, adminLoaded: {} };
+  view: 'claim', enteredApp: false, boardPeriod: 'all', myPage: 0, myTotal: 0, adminLoaded: {} };
 // 刷新序号：退出/切换账号后，旧 refresh 的异步结果一律作废，不能把导航又显示回来
 let refreshSeq = 0;
 function clearUserUI() {
@@ -36,29 +36,75 @@ async function init() {
   state.user = data.session?.user || null;
   sb.auth.onAuthStateChange((_e, session) => {
     const uid = session?.user?.id || null;
-    if (uid !== (state.user?.id || null)) { state.user = session?.user || null; refresh(); }
+    if (uid !== (state.user?.id || null)) {
+      state.user = session?.user || null;
+      state.enteredApp = false; state.view = 'claim';
+      refresh();
+    }
   });
   await refresh();
 }
 
+// 管理员判断与记账一致：记账 profiles.is_admin 为准。
+// 双查：is_admin() 函数 + 直查自己在记账 profiles 的 is_admin，任一为真即管理员。
+// 只查一次 RPC 时，刚登录会话令牌还没跟上会误判成普通用户、被送去等待审核。
+async function checkAdmin() {
+  const [rpc, prof] = await Promise.all([
+    sb.rpc('is_admin'),
+    sb.from('profiles').select('is_admin').eq('user_id', state.user.id).maybeSingle()
+  ]);
+  return {
+    isAdmin: rpc.data === true || prof.data?.is_admin === true,
+    failed: !!rpc.error && !!prof.error
+  };
+}
+
 async function refresh() {
   const seq = ++refreshSeq;
-  const uid = state.user?.id || null;
-  const stale = () => seq !== refreshSeq || (state.user?.id || null) !== uid;
   banner('');
   if (!state.user) { clearUserUI(); show('auth'); return; }
+  // 先与本地会话对齐，避免刚登录时 state.user 与令牌不一致
+  const { data: sess } = await sb.auth.getSession();
+  if (seq !== refreshSeq) return;
+  if (sess.session?.user && sess.session.user.id !== state.user.id) {
+    state.user = sess.session.user;
+    state.enteredApp = false; state.view = 'claim';
+  }
+  const uid = state.user.id;
+  const stale = () => seq !== refreshSeq || (state.user?.id || null) !== uid;
   // 管理员判断 + 申请资料
-  const adminRes = await sb.rpc('is_admin');
+  let adminCheck = await checkAdmin();
   if (stale()) return;
-  if (adminRes.error) { setupBanner(); clearUserUI(); show('auth'); return; }
-  state.isAdmin = adminRes.data === true;
+  if (adminCheck.failed) { setupBanner(); clearUserUI(); show('auth'); return; }
+  state.isAdmin = adminCheck.isAdmin;
   let { data: profile, error } = await sb.from('act_profiles')
     .select('*').eq('user_id', state.user.id).maybeSingle();
   if (stale()) return;
   if (error) { setupBanner(); clearUserUI(); show('auth'); return; }
+  // 没判出管理员、又没通过审核（将进等待审核）时延迟重查一次：
+  // 登录瞬间令牌传播慢会让 is_admin 误报 false，管理员不能被挡在等待审核。
+  if (!state.isAdmin && profile?.approved !== true) {
+    await new Promise(r => setTimeout(r, 700));
+    if (stale()) return;
+    adminCheck = await checkAdmin();
+    if (stale()) return;
+    state.isAdmin = adminCheck.isAdmin;
+  }
   // 注册时填的名字存在 auth user_metadata（本机 localStorage 兜底），首次登录写入申请资料
   const metaName = String(state.user.user_metadata?.name
     || localStorage.getItem('act_pending_name') || '').trim();
+  // 管理员自愈：没有申请资料就建已批准的，有未批准的直接批准，永不进等待审核
+  if (state.isAdmin && (!profile || profile.approved !== true)) {
+    const row = { user_id: state.user.id, email: state.user.email, approved: true };
+    if (!profile || ('name' in profile && !profile.name && metaName)) row.name = metaName;
+    let up = await sb.from('act_profiles').upsert(row).select().single();
+    if (up.error && 'name' in row) { // name 列还没建时退回旧写法
+      delete row.name;
+      up = await sb.from('act_profiles').upsert(row).select().single();
+    }
+    if (stale()) return;
+    if (up.data) profile = up.data;
+  }
   if (!profile && !state.isAdmin) {
     let ins = await sb.from('act_profiles')
       .insert({ user_id: state.user.id, email: state.user.email, name: metaName }).select().single();
@@ -105,6 +151,9 @@ async function refresh() {
   $('act-nav-admin').style.display = state.isAdmin ? '' : 'none';
   $('act-user').textContent = displayUser(state.profileName, state.user.email)
     + (state.isAdmin ? '（管理员）' : '');
+  // 管理员登录直接进管理后台；之后自己点导航切换，不再被 refresh 拉回
+  if (state.isAdmin && !state.enteredApp) state.view = 'admin';
+  state.enteredApp = true;
   show(state.view);
   loadView(state.view);
 }
@@ -162,7 +211,7 @@ async function logout() {
   // 先立刻清状态和界面（不等网络），退出后只剩登录/注册
   refreshSeq++;
   Object.assign(state, { user: null, isAdmin: false, approved: false, profileName: '',
-    lines: [], settings: null, view: 'claim', myPage: 0, myTotal: 0, adminLoaded: {} });
+    lines: [], settings: null, view: 'claim', enteredApp: false, myPage: 0, myTotal: 0, adminLoaded: {} });
   banner('');
   clearUserUI();
   $('auth-password').value = '';
