@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>激活码 · 木子Tao</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
+<main class="wrap">
+  <h1 class="page">激活码</h1>
+  <p class="lead">输入激活码验证。验证在后台做，码库不放在网页里。</p>
+  <div class="panel">
+    <input type="text" placeholder="请输入激活码" disabled>
+    <br>
+    <button disabled>验证（建设中）</button>
+  </div>
+  <div class="panel">
+    <h3>怎么防破解</h3>
+    <p>激活码存在 Neon 云数据库里，验证时由后台接口查库、核对状态、用完即标记。网页前端只负责输入和显示结果，代码里没有任何激活码，别人打开网页源码也看不到码库。</p>
+    <p>当前状态：页面占位，待接后台验证接口后开放。</p>
+  </div>
+</main>
+<footer>© 木子Tao · muzitao.cn</footer>
+</body>
+</html>
