@@ -30,3 +30,5 @@ button:disabled{background:#9db3a6;cursor:not-allowed}
 .book b{color:var(--green)}
 .book span{color:var(--muted);font-size:13px;margin-left:8px}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:24px 16px 36px}
+.read{color:var(--gold);font-size:13px;margin-left:10px;white-space:nowrap}
+.book a:hover b{color:var(--gold)}
