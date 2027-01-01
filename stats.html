@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>访问统计 · 木子Tao</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="style.css">
+<style>
+.stats-login label{display:block;margin-top:12px;color:var(--muted);font-size:14px}
+.stats-login input[type=email],.stats-login input[type=password],.stats-login input[type=text]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff;margin-top:6px}
+.stats-msg{color:#a33;min-height:1.4em}
+.stats-captcha-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.stats-captcha-row canvas{border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.stats-captcha-row input{flex:1;min-width:140px}
+.stats-captcha-row button{margin-top:0}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+.stats-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center}
+.stats-card b{display:block;font-size:28px;color:var(--green)}
+.stats-card span{color:var(--muted);font-size:13px}
+.stats-bar-row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.stats-bar-row .name{flex:0 0 42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stats-bar{flex:1;height:14px;background:#f3ead2;border-radius:999px;overflow:hidden}
+.stats-bar i{display:block;height:100%;background:var(--green2);border-radius:999px}
+.stats-bar-row .num{flex:0 0 44px;text-align:right;color:var(--muted)}
+.stats-table-wrap{overflow-x:auto}
+.stats-table{width:100%;border-collapse:collapse;font-size:14px}
+.stats-table th,.stats-table td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.stats-table th{color:var(--muted);font-weight:600;white-space:nowrap}
+.stats-admin-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.stats-admin-bar button{margin-top:0}
+.stats-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.stats-tools button{margin-top:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="topbar"><a class="logo" href="index.html">木子<span>Tao</span></a><a class="back" href="index.html">← 回首页</a></div>
+<main class="wrap">
+  <h1 class="page">访问统计</h1>
+  <p class="lead">muzitao.cn 有多少人来、看了哪页、从哪来。免费自建统计，只有管理员登录能看。</p>
+
+  <div class="panel stats-login" id="stats-login-panel">
+    <h3>管理员登录</h3>
+    <p class="lead">用记账管理员邮箱登录。没登录什么都看不到。</p>
+    <label>邮箱<input type="email" id="stats-email" autocomplete="email" placeholder="you@example.com"></label>
+    <label>密码<input type="password" id="stats-password" autocomplete="current-password" placeholder="至少 6 位"></label>
+    <div id="stats-captcha-box" hidden>
+      <label>验证码（输错 3 次后需要填写，防外挂刷流量）
+        <span class="stats-captcha-row">
+          <canvas id="stats-captcha-img" width="140" height="48" title="看不清点右边换一张"></canvas>
+          <input type="text" id="stats-captcha" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="输入图中 4 位">
+          <button type="button" id="stats-captcha-refresh">换一张</button>
+        </span>
+      </label>
+    </div>
+    <button id="stats-login">登录看统计</button>
+    <p class="stats-msg" id="stats-login-msg"></p>
+  </div>
+
+  <div id="stats-panel" hidden>
+    <div class="panel">
+      <div class="stats-admin-bar">
+        <h3>总览（北京时间）</h3>
+        <span><span id="stats-admin-user"></span> <button id="stats-logout">退出</button></span>
+      </div>
+      <div class="stats-grid" id="stats-cards"></div>
+      <p class="lead" id="stats-note"></p>
+      <div class="stats-tools">
+        <button id="stats-refresh">刷新数据</button>
+        <button id="stats-no-track"></button>
+      </div>
+      <p class="lead">「不统计我自己」只对这台设备这个浏览器生效，掏哥自己刷页面就不涨数了。统计页本身不计数。</p>
+    </div>
+    <div class="panel"><h3>近 14 天每天访问（PV）</h3><div id="stats-daily"></div></div>
+    <div class="panel"><h3>热门页面（近 30 天）</h3><div id="stats-pages"></div></div>
+    <div class="panel"><h3>来源（近 30 天，从哪点进来的）</h3><div id="stats-referrers"></div></div>
+    <div class="panel">
+      <h3>最近访问记录</h3>
+      <div class="stats-table-wrap"><table class="stats-table">
+        <thead><tr><th>时间</th><th>页面</th><th>来源</th><th>设备</th></tr></thead>
+        <tbody id="stats-recent"></tbody>
+      </table></div>
+    </div>
+  </div>
+</main>
+<footer>© 木子Tao · muzitao.cn</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="analytics.js?v=20270101-stats"></script>
+<script src="stats.js?v=20270101-stats"></script>
+</body>
+</html>
